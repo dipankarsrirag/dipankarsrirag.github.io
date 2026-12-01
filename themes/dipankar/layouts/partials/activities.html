@@ -60,10 +60,10 @@
 </section>
 {{ end }}
 
-{{/* ── Shared tasks ── */}}
+{{/* ── Workshops and shared tasks ── */}}
 {{ with .Params.shared_tasks }}
 <section class="home-section" id="shared-tasks">
-  <p class="section-label has-icon">{{ partial "section-icon.html" "shared-tasks" }}Shared Tasks</p>
+  <p class="section-label has-icon">{{ partial "section-icon.html" "shared-tasks" }}Workshops &amp; Shared Tasks</p>
   <div class="teaching-entries">
     {{ range sort . "year" "desc" }}
     <div class="teaching-entry">

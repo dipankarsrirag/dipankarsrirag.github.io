@@ -2,7 +2,7 @@
 sitemap:
   disable: true
 title: "Activities"
-description: "Courses I have taught at UNSW Sydney and UTS, tutorials I have given, and shared tasks I have organised."
+description: "Courses I have taught at UNSW Sydney and UTS, tutorials I have given, and workshops and shared tasks I have organised."
 aliases: ["/courses/"]
 layout: teaching
 hidemeta: true
@@ -17,9 +17,13 @@ tutorials:
     links:
       slides: ajcai-2026-slides.pdf
 
-# Shared tasks I have organised (newest first).
+# Workshops and shared tasks I have organised (shown newest first).
 # `url` links the event name; add more under `links:` (e.g. data, results).
 shared_tasks:
+  - year: 2027
+    role: "Co-organiser"
+    event: "FATA 2027: 1st Workshop on Community-Based and Socially Aware Approaches to Natural Language Processing, at COLING 2027"
+    url: "https://fata-workshop.github.io/"
   - year: 2026
     role: "Co-organiser"
     event: "ALTA 2026 Shared Task: Sentiment and Sarcasm Classification for Australian and British English"
