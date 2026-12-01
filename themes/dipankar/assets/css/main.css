@@ -3228,14 +3228,13 @@ footer {
 .journal-summary,
 .page-content p,
 .page-content li,
-.gallery-intro,
-.teaching-name {
+.gallery-intro {
   text-align: justify;
   hyphens: auto;
   -webkit-hyphens: auto;
 }
 
-/* Paper titles and author lists stay left-aligned: they can't hyphenate, so
+/* Paper, course and event titles and author lists stay left-aligned: they can't hyphenate, so
    justifying them pulls words far apart. Names and links never hyphenate. */
 .teaching-name,
 .profile-bio a,
