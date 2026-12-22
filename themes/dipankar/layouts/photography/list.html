@@ -54,7 +54,45 @@
   {{- $full := $p }}
   {{- if or (gt $p.Width 2560) (gt $p.Height 2560) }}{{ $full = $p.Fit "2560x2560 webp q92 photo Lanczos" }}{{ end }}
   {{- $alt := $p.Params.caption | default (printf "%s, photo %d" $album (add $i 1)) }}
-  <a href="{{ $full.RelPermalink }}" class="gallery-item" data-index="{{ $i }}" data-caption="{{ $p.Params.caption | default "" }}" data-alt="{{ $alt }}">
+  {{- $slug := printf "%02d" (add $i 1) }}
+  {{- /* Quiet EXIF line extracted at build time when camera metadata is present */}}
+  {{- $exifParts := slice }}
+  {{- with $p.Params.exif }}
+    {{- $exifParts = $exifParts | append (string .) }}
+  {{- else }}
+    {{- with $p.Meta }}{{ with .Exif }}
+      {{- $tags := . }}
+      {{- with index $tags "Model" }}
+        {{- $model := strings.TrimSpace (string .) }}
+        {{- if $model }}{{ $exifParts = $exifParts | append $model }}{{ end }}
+      {{- end }}
+      {{- $fl := index $tags "FocalLengthIn35mmFormat" | default (index $tags "FocalLength") }}
+      {{- with $fl }}
+        {{- $fv := float . }}
+        {{- if gt $fv 0.0 }}{{ $exifParts = $exifParts | append (printf "%.0f mm" (math.Round $fv)) }}{{ end }}
+      {{- end }}
+      {{- with index $tags "FNumber" }}
+        {{- $fn := float . }}
+        {{- if gt $fn 0.0 }}
+          {{- if eq $fn (math.Round $fn) }}{{ $exifParts = $exifParts | append (printf "f/%.0f" $fn) }}
+          {{- else }}{{ $exifParts = $exifParts | append (printf "f/%.1f" $fn) }}{{ end }}
+        {{- end }}
+      {{- end }}
+      {{- with index $tags "ExposureTime" }}
+        {{- $et := string . }}
+        {{- if strings.Contains $et "/" }}{{ $exifParts = $exifParts | append (printf "%s s" $et) }}
+        {{- else }}
+          {{- $ef := float . }}
+          {{- if and (gt $ef 0.0) (lt $ef 1.0) }}{{ $exifParts = $exifParts | append (printf "1/%.0f s" (math.Round (div 1.0 $ef))) }}
+          {{- else if ge $ef 1.0 }}{{ $exifParts = $exifParts | append (printf "%.1f s" $ef) }}{{ end }}
+        {{- end }}
+      {{- end }}
+      {{- $iso := index $tags "ISO" | default (index $tags "ISOSpeedRatings") | default (index $tags "PhotographicSensitivity") }}
+      {{- with $iso }}{{ $exifParts = $exifParts | append (printf "ISO %v" .) }}{{ end }}
+    {{- end }}{{ end }}
+  {{- end }}
+  {{- $exif := delimit $exifParts " · " }}
+  <a href="{{ $full.RelPermalink }}" class="gallery-item" data-index="{{ $i }}" data-slug="{{ $slug }}" data-caption="{{ $p.Params.caption | default "" }}" data-exif="{{ $exif }}" data-alt="{{ $alt }}">
     <img src="{{ $thumb.RelPermalink }}" srcset="{{ $thumb.RelPermalink }} 480w, {{ $thumb2.RelPermalink }} 960w" sizes="(max-width: 620px) 50vw, 280px" width="{{ $thumb.Width }}" height="{{ $thumb.Height }}" alt="{{ $alt }}" loading="lazy" decoding="async">
     {{ with $p.Params.caption }}<p class="gallery-caption">{{ . }}</p>{{ end }}
   </a>
@@ -63,7 +101,7 @@
 {{ end }}
 
 {{/* ── Photo viewer: calm, like a figure in a paper. The photo sits flat on the
-     page; a quiet line below gives the album, position and caption. ── */}}
+     page; a quiet line below gives the album, position, EXIF and caption. ── */}}
 {{ with .Resources.ByType "image" }}
 <div id="lb" class="lb" role="dialog" aria-modal="true" aria-label="Photo viewer">
   <button class="lb-close" type="button">close</button>
@@ -73,6 +111,7 @@
       <figcaption class="lb-meta">
         <span class="lb-title">{{ $album }}</span>
         <span class="lb-count" aria-live="polite"><span id="lb-n">1</span> of {{ len . }}</span>
+        <span id="lb-exif" class="lb-exif"></span>
         <span id="lb-caption" class="lb-caption"></span>
       </figcaption>
     </figure>
@@ -93,7 +132,7 @@
   background: var(--bg);
   display: none;
   opacity: 0;
-  transition: opacity 0.45s ease;
+  transition: opacity 0.38s ease;
 }
 .lb.lb-open { display: block; }
 .lb.lb-visible { opacity: 1; }
@@ -105,14 +144,17 @@
   z-index: 2;
   background: none;
   border: none;
-  padding: 0.3rem 0;
+  padding: 0.3rem 0.4rem;
+  border-radius: 4px;
   font: inherit;
   font-size: 1rem;
   color: var(--text-muted);
   cursor: pointer;
   transition: color 0.15s;
 }
-.lb-close:hover { color: var(--accent); }
+.lb-close:hover,
+.lb-close:focus-visible { color: var(--accent); }
+.lb-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .lb-stage {
   position: absolute;
@@ -136,9 +178,20 @@
   max-width: min(100%, 1400px);
   max-height: calc(100vh - 8.5rem);
   object-fit: contain;
-  transition: opacity 0.4s ease;
+  transition: opacity 0.32s ease;
 }
 #lb-img.lb-fade { opacity: 0; }
+
+/* View Transition morph between grid thumbnail and full figure */
+::view-transition-group(lb-photo) {
+  animation-duration: 0.34s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-old(lb-photo),
+::view-transition-new(lb-photo) {
+  animation-duration: 0.2s;
+  object-fit: cover;
+}
 
 /* One quiet line under the photo, aligned to its left edge */
 .lb-meta {
@@ -151,7 +204,13 @@
 }
 .lb-title { color: var(--text); font-weight: 550; }
 .lb-count { font-variant-numeric: tabular-nums; }
+.lb-exif {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.83rem;
+  letter-spacing: 0.01em;
+}
 .lb-count::before,
+.lb-exif:not(:empty)::before,
 .lb-caption:not(:empty)::before { content: '\00B7'; margin-right: 0.6rem; opacity: 0.6; }
 .lb-caption { font-style: italic; }
 
@@ -172,7 +231,8 @@
 }
 .lb-prev { left: 0; justify-content: flex-start; cursor: w-resize; }
 .lb-next { right: 0; justify-content: flex-end; cursor: e-resize; }
-.lb-zone:hover, .lb-zone:focus-visible { opacity: 0.7; }
+.lb-zone:hover, .lb-zone:focus-visible { opacity: 0.7; outline: none; }
+.lb-zone:focus-visible svg { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
 .lb-zone svg {
   width: 1.6rem;
   height: 1.6rem;
@@ -189,6 +249,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .lb, #lb-img { transition: none; }
+  ::view-transition-group(lb-photo) { animation: none; }
 }
 </style>
 
@@ -199,15 +260,56 @@
   if (!lb || !items.length) return;
   const img = document.getElementById('lb-img');
   const cap = document.getElementById('lb-caption');
+  const exifEl = document.getElementById('lb-exif');
   const num = document.getElementById('lb-n');
-  let cur = 0, lastFocus = null;
+  const closeBtn = lb.querySelector('.lb-close');
+  const prevBtn  = lb.querySelector('.lb-prev');
+  const nextBtn  = lb.querySelector('.lb-next');
+  const focusables = [closeBtn, prevBtn, nextBtn];
+  const canMorph = 'startViewTransition' in document && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let cur = 0, lastFocus = null, loadToken = 0;
 
-  function show(i) {
+  function syncHash(i) {
+    const slug = items[i].dataset.slug || String(i + 1).padStart(2, '0');
+    history.replaceState(null, '', '#' + slug);
+  }
+
+  function clearHash() {
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  }
+
+  function indexFromHash(hash) {
+    const raw = (hash || '').replace(/^#(?:photo-)?/i, '').trim();
+    if (!raw) return -1;
+    const bySlug = items.findIndex(el => el.dataset.slug === raw);
+    if (bySlug >= 0) return bySlug;
+    const n = parseInt(raw, 10);
+    if (!isNaN(n) && n >= 1 && n <= items.length) return n - 1;
+    return -1;
+  }
+
+  function show(i, useThumbFirst) {
     const item = items[i];
-    img.src = item.getAttribute('href');
+    const fullHref = item.getAttribute('href');
+    const thumbImg = item.querySelector('img');
+    const tok = ++loadToken;
     img.alt = item.dataset.alt || '';
     cap.textContent = item.dataset.caption || '';
+    exifEl.textContent = item.dataset.exif || '';
     num.textContent = String(i + 1);
+    syncHash(i);
+
+    if (useThumbFirst && thumbImg && thumbImg.currentSrc) {
+      img.src = thumbImg.currentSrc;
+      const hi = new Image();
+      hi.src = fullHref;
+      const upgrade = () => { if (loadToken === tok) img.src = fullHref; };
+      if (hi.decode) hi.decode().then(upgrade).catch(upgrade);
+      else hi.onload = upgrade;
+    } else {
+      img.src = fullHref;
+    }
+
     // warm the neighbours so moving feels instant
     [i - 1, i + 1].forEach(j => { const it = items[(j + items.length) % items.length]; new Image().src = it.getAttribute('href'); });
   }
@@ -216,40 +318,96 @@
     cur = (n + items.length) % items.length;
     img.classList.add('lb-fade');
     setTimeout(() => {
-      show(cur);
+      show(cur, false);
       const done = () => img.classList.remove('lb-fade');
       if (img.complete) setTimeout(done, 20); else img.onload = done;
-    }, 280);
+    }, 220);
   }
 
-  function open(n) {
+  function open(n, skipMorph) {
     cur = n;
     lastFocus = document.activeElement;
-    show(cur);
+    const thumbImg = items[cur].querySelector('img');
+
+    if (canMorph && !skipMorph && thumbImg) {
+      thumbImg.style.viewTransitionName = 'lb-photo';
+      show(cur, true);
+      const vt = document.startViewTransition(() => {
+        thumbImg.style.viewTransitionName = '';
+        lb.classList.add('lb-open', 'lb-visible');
+        img.style.viewTransitionName = 'lb-photo';
+        document.body.style.overflow = 'hidden';
+      });
+      vt.finished.finally(() => { img.style.viewTransitionName = ''; closeBtn.focus({ preventScroll: true }); });
+      return;
+    }
+
+    show(cur, false);
     lb.classList.add('lb-open');
     void lb.offsetWidth; // apply the display change first, so the fade-in runs
     lb.classList.add('lb-visible');
     document.body.style.overflow = 'hidden';
-    lb.querySelector('.lb-close').focus({ preventScroll: true });
+    closeBtn.focus({ preventScroll: true });
   }
 
   function close() {
+    if (!lb.classList.contains('lb-open')) return;
+    clearHash();
+    const thumbImg = items[cur] && items[cur].querySelector('img');
+    const restoreFocus = () => {
+      document.body.style.overflow = '';
+      const target = items[cur] || lastFocus;
+      if (target && target.focus) target.focus({ preventScroll: true });
+    };
+
+    if (canMorph && thumbImg) {
+      const rect = thumbImg.getBoundingClientRect();
+      const inView = rect.bottom > 0 && rect.top < innerHeight;
+      if (inView) {
+        img.style.viewTransitionName = 'lb-photo';
+        const vt = document.startViewTransition(() => {
+          img.style.viewTransitionName = '';
+          lb.classList.remove('lb-visible', 'lb-open');
+          thumbImg.style.viewTransitionName = 'lb-photo';
+        });
+        vt.finished.finally(() => { thumbImg.style.viewTransitionName = ''; img.src = ''; restoreFocus(); });
+        return;
+      }
+    }
+
     lb.classList.remove('lb-visible');
-    setTimeout(() => { lb.classList.remove('lb-open'); img.src = ''; }, 450);
-    document.body.style.overflow = '';
-    if (lastFocus) lastFocus.focus({ preventScroll: true });
+    setTimeout(() => { lb.classList.remove('lb-open'); img.src = ''; }, 380);
+    restoreFocus();
   }
 
-  items.forEach((el, i) => el.addEventListener('click', e => { e.preventDefault(); open(i); }));
-  lb.querySelector('.lb-close').addEventListener('click', close);
-  lb.querySelector('.lb-prev').addEventListener('click', () => go(cur - 1));
-  lb.querySelector('.lb-next').addEventListener('click', () => go(cur + 1));
+  items.forEach((el, i) => el.addEventListener('click', e => { e.preventDefault(); open(i, false); }));
+  closeBtn.addEventListener('click', close);
+  prevBtn.addEventListener('click', () => go(cur - 1));
+  nextBtn.addEventListener('click', () => go(cur + 1));
 
   document.addEventListener('keydown', e => {
     if (!lb.classList.contains('lb-open')) return;
-    if (e.key === 'Escape') close();
-    if (e.key === 'ArrowLeft') go(cur - 1);
-    if (e.key === 'ArrowRight') go(cur + 1);
+    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur - 1); return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); go(cur + 1); return; }
+    if (e.key === 'Tab') {
+      const idx = focusables.indexOf(document.activeElement);
+      e.preventDefault();
+      const next = e.shiftKey
+        ? focusables[(idx <= 0 ? focusables.length : idx) - 1]
+        : focusables[(idx + 1) % focusables.length];
+      next.focus({ preventScroll: true });
+    }
+  });
+
+  window.addEventListener('hashchange', () => {
+    const idx = indexFromHash(location.hash);
+    if (idx >= 0) {
+      if (!lb.classList.contains('lb-open')) open(idx, true);
+      else if (idx !== cur) go(idx);
+    } else if (lb.classList.contains('lb-open')) {
+      close();
+    }
   });
 
   let tx = 0;
@@ -258,6 +416,9 @@
     const dx = e.changedTouches[0].clientX - tx;
     if (Math.abs(dx) > 40) go(cur + (dx < 0 ? 1 : -1));
   }, { passive: true });
+
+  const startIdx = indexFromHash(location.hash);
+  if (startIdx >= 0) open(startIdx, true);
 })();
 </script>
 {{ end }}

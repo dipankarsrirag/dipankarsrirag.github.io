@@ -7,6 +7,11 @@
       {{- range $i, $_ := $items }}{{ if $i }}<span class="nav-sep" aria-hidden="true">|</span>{{ end }}
       <a href="{{ .URL }}"{{ if or ($.IsMenuCurrent "main" .) (and (ne .URL "/") ($.HasMenuCurrent "main" .)) }} class="active"{{ end }}{{ if .Params.iconOnly }} title="{{ .Name }}"{{ end }}{{ if strings.HasSuffix .URL ".pdf" }} target="_blank" rel="noopener"{{ end }}>{{ with .Params.icon }}{{ partial "nav-icon.html" . }}{{ end }}{{ if .Params.iconOnly }}<span class="visually-hidden">{{ .Name }}</span>{{ else }}<span>{{ .Name }}</span>{{ end }}</a>
       {{- end }}
+      <span class="nav-sep" aria-hidden="true">|</span>
+      <button type="button" class="theme-toggle" aria-label="Switch to night theme" title="Toggle night theme">
+        <svg class="tt-icon tt-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        <svg class="tt-icon tt-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </button>
     </div>
   </div>
   {{- partial "nav-tars.html" . }}
@@ -14,6 +19,37 @@
 <script>
 /* Wave hello once per visit; storage can be unavailable, so it simply skips then */
 (function () {
+  var btn = document.querySelector('.theme-toggle');
+  function syncBtn() {
+    if (!btn) return;
+    var dark = document.documentElement.dataset.theme === 'dark';
+    var lbl = dark ? 'Switch to light theme' : 'Switch to night theme';
+    btn.setAttribute('aria-label', lbl);
+    btn.setAttribute('title', lbl);
+  }
+  syncBtn();
+  if (btn) {
+    btn.addEventListener('click', function () {
+      var next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem('theme', next); } catch (e) {}
+      syncBtn();
+      window.dispatchEvent(new CustomEvent('theme:change', { detail: next }));
+    });
+  }
+  try {
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
+      var saved = null;
+      try { saved = localStorage.getItem('theme'); } catch (err) {}
+      if (!saved) {
+        var next = e.matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = next;
+        syncBtn();
+        window.dispatchEvent(new CustomEvent('theme:change', { detail: next }));
+      }
+    });
+  } catch (e) {}
+
   try {
     if (sessionStorage.getItem('waved')) return;
     sessionStorage.setItem('waved', '1');

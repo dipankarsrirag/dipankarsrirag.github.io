@@ -119,6 +119,27 @@
   }
   requestAnimationFrame(frame);
 
+  // Copying a BibTeX citation: little TARS does a happy hop and pops a toe-bean heart
+  addEventListener('tars:cite', () => {
+    if (mode !== 'chase') return;
+    st.leapAt = t - 0.01;
+    const h = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    h.setAttribute('viewBox', '-7 -9 14 13');
+    h.setAttribute('width', '12');
+    h.setAttribute('height', '12');
+    h.style.cssText = `position:absolute;left:${(st.cx - 6).toFixed(1)}px;bottom:26px;pointer-events:none;transition:transform 0.9s ease-out,opacity 0.9s ease-out;opacity:1;`;
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', 'M0 3 C-6 -2 -4 -7.5 0 -4 C4 -7.5 6 -2 0 3 Z');
+    p.setAttribute('fill', '#e48c9a');
+    h.appendChild(p);
+    box.appendChild(h);
+    requestAnimationFrame(() => {
+      h.style.transform = 'translateY(-18px) scale(1.15)';
+      h.style.opacity = '0';
+    });
+    setTimeout(() => h.remove(), 950);
+  });
+
   // Clicking "tars": she bounds down to the middle of the screen, growing into the big TARS
   if (!tarsLink) return;
   tarsLink.addEventListener('click', e => {

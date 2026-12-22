@@ -5,10 +5,10 @@
   links to its log-it post once published, otherwise to the paper. Themes may set their own `color:`.
 */ -}}
 {{- $folder := . -}}
-{{- $palette := slice "#3e6e8e" "#554882" "#c0673f" "#5e8c61" "#b8892b" "#8e5b8a" "#4f8a8b" "#a24d5a" -}}
+{{- $palette := slice "var(--pmap-0)" "var(--pmap-1)" "var(--pmap-2)" "var(--pmap-3)" "var(--pmap-4)" "var(--pmap-5)" "var(--pmap-6)" "var(--pmap-7)" -}}
 {{- $themeDefs := slice }}{{ range $i, $t := $folder.Params.themes }}{{ $themeDefs = $themeDefs | append (merge $t (dict "i" $i "color" ($t.color | default (index $palette (mod $i (len $palette)))))) }}{{ end -}}
 {{- $tIndex := dict }}{{ range $themeDefs }}{{ $tIndex = merge $tIndex (dict .id .i) }}{{ end -}}
-{{- $posts := (site.GetPage "/log-it").RegularPagesRecursive -}}
+{{- $posts := slice }}{{- with site.GetPage "/log-it" }}{{ $posts = .RegularPagesRecursive }}{{ end -}}
 
 {{- $papers := slice -}}
 {{- range (where site.RegularPages "Section" "publications").ByDate -}}

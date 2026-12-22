@@ -39,10 +39,41 @@
   --select:       #f6d3d8;
   --border:       #e9e0d6;
   --bg-subtle:    #f8f3ee;
+  --tars-string:  #2b2622;
+  --pmap-0:       #3e6e8e;
+  --pmap-1:       #6a569e;
+  --pmap-2:       #c0673f;
+  --pmap-3:       #4f8a8b;
+  --pmap-4:       #5e8c61;
+  --pmap-5:       #b8892b;
+  --pmap-6:       #8e5b8a;
+  --pmap-7:       #a24d5a;
   --max-w:        100%;
   --gutter:       clamp(1.5rem, 5vw, 5rem); /* side margin; the layout is fluid */
   --font:         'Inter', 'Inter Fallback', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --mono:         "SF Mono", "Fira Code", "Consolas", monospace;
+}
+
+/* "TARS at night": her dark tortoiseshell patches, soft cream coat, warm ginger
+   streak, turquoise bird lit up in the dark, and deep toe-bean rose selection */
+:root[data-theme="dark"] {
+  --bg:           #171412;
+  --text:         #efe9e1;
+  --text-muted:   #a99e93;
+  --accent:       #e08b56;
+  --accent-hover: #63cbe0;
+  --select:       #4d2931;
+  --border:       #312a24;
+  --bg-subtle:    #211c19;
+  --tars-string:  #b9aea2;
+  --pmap-0:       #6faad0;
+  --pmap-1:       #a38fe0;
+  --pmap-2:       #e48d63;
+  --pmap-3:       #6ac4c6;
+  --pmap-4:       #83ba87;
+  --pmap-5:       #dfb053;
+  --pmap-6:       #c58cc0;
+  --pmap-7:       #d97b89;
 }
 
 html {
@@ -3366,7 +3397,7 @@ footer {
 }
 
 .footer-links a {
-  text-decoration-color: rgba(82, 82, 91, 0.5); /* grey links, grey dots */
+  text-decoration-color: color-mix(in srgb, var(--text-muted) 50%, transparent);
 }
 
 .profile-bio a:hover,
@@ -3386,5 +3417,80 @@ footer {
   text-decoration-style: solid;
   text-decoration-color: var(--accent-hover);
 }
+
+/* ─── Footer Gemini spark & nav night-mode toggle ─── */
+
+.footer-credit a.gemini-link:hover { color: var(--accent-hover); }
+.gemini-spark { display: block; color: var(--accent-hover); transition: transform 0.6s cubic-bezier(.2,.8,.2,1); }
+.footer-credit a.gemini-link:hover .gemini-spark,
+.footer-credit a.gemini-link:focus-visible .gemini-spark { transform: rotate(90deg) scale(1.22); }
+@media (prefers-reduced-motion: reduce) { .gemini-spark { transition: none; } }
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  padding: 0.32rem 0.5rem;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: color 0.15s, transform 0.3s ease;
+}
+.theme-toggle:hover,
+.theme-toggle:focus-visible {
+  color: var(--accent);
+}
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.theme-toggle .tt-sun { display: none; }
+:root[data-theme="dark"] .theme-toggle .tt-moon { display: none; }
+:root[data-theme="dark"] .theme-toggle .tt-sun { display: block; }
+.theme-toggle:hover .tt-icon { transform: rotate(-16deg) scale(1.08); }
+:root[data-theme="dark"] .theme-toggle:hover .tt-icon { transform: rotate(28deg) scale(1.08); }
+.tt-icon { transition: transform 0.35s cubic-bezier(.2,.8,.2,1); }
+@media (prefers-reduced-motion: reduce) { .tt-icon { transition: none; } }
+
+/* ─── Night-mode refinements & TARS night details ─── */
+
+.tars-string { stroke: var(--tars-string); }
+.tars-zee {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 650;
+  fill: var(--accent);
+  pointer-events: none;
+  user-select: none;
+}
+
+:root[data-theme="dark"] .profile-photo img {
+  box-shadow: 0 6px 26px rgba(0, 0, 0, 0.48), 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+:root[data-theme="dark"] .pub-cite-box {
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.52);
+}
+:root[data-theme="dark"] .bib-key,
+:root[data-theme="dark"] .bib-num { color: #f0ab5d; }
+:root[data-theme="dark"] .bib-val { color: #67ce8b; }
+:root[data-theme="dark"] .cell { filter: brightness(1.28); }
+:root[data-theme="dark"] .tars-tent-eyes {
+  filter: drop-shadow(0 0 4px rgba(235, 192, 68, 0.5));
+}
+:root[data-theme="dark"] .nav-tars-moth .nt-wings path:first-child,
+:root[data-theme="dark"] .nav-tars-moth .nt-wings path:nth-child(2) {
+  fill: #8d715a;
+}
+
+/* Keyboard focus polish for BibTeX */
+.pub-cite-box:focus-visible,
+summary.pub-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
 
 

@@ -15,30 +15,34 @@
 
 ## Publications
 {{ range sort (where .Site.RegularPages "Section" "publications") "Date" "desc" }}
-- [{{ .Title }}]({{ .Params.links.paper }}): {{ delimit .Params.authors ", " | replaceRE `\*` "" }}. {{ with .Params.venue }}{{ . }}{{ else }}{{ if .Params.preprint }}Preprint{{ end }}, {{ .Date.Year }}{{ end }}{{ if and .Params.venue .Params.preprint }} (preprint){{ end }}.
+- [{{ .Title | htmlUnescape }}]({{ .Params.links.paper }}): {{ delimit .Params.authors ", " | replaceRE `\*` "" }}. {{ with .Params.venue }}{{ . }}{{ else }}{{ if .Params.preprint }}Preprint{{ end }}, {{ .Date.Year }}{{ end }}{{ if and .Params.venue .Params.preprint }} (preprint){{ end }}.
 {{- end }}
 
 ## Activities
 {{ with .Site.GetPage "/activities" }}{{ range .Params.courses }}
 - {{ .code }} {{ .name }} ({{ .institution }}), {{ .role }}: {{ range $i, $t := .terms }}{{ if $i }}; {{ end }}{{ $t.term }}{{ with $t.feedback }} (student feedback {{ . }}){{ end }}{{ end }}
 {{- end }}{{ range .Params.tutorials }}
-- Tutorial: {{ .title }}, {{ .venue }} ({{ (time .date).Format "2 Jan 2006" }})
+- Tutorial: {{ .title | htmlUnescape }}, {{ .venue }} ({{ (time .date).Format "2 Jan 2006" }})
 {{- end }}{{ range .Params.shared_tasks }}
-- Shared task ({{ .role }}, {{ .year }}): {{ .event }}
+- Shared task ({{ .role }}, {{ .year }}): {{ .event | htmlUnescape }}
 {{- end }}{{ end }}
 
 ## News
 {{ range sort (where .Site.RegularPages "Section" "news") "Date" "desc" }}
-- {{ .Date.Format "Jan 2006" }}: {{ .Plain | strings.TrimSpace }}
+- {{ .Date.Format "Jan 2006" }}: {{ .Plain | htmlUnescape | strings.TrimSpace }}
 {{- end }}
 
-{{ with (site.GetPage "/log-it").RegularPagesRecursive.ByDate }}## log-it (blog)
+{{- with site.GetPage "/log-it" }}{{- with .RegularPagesRecursive.ByDate }}
+
+## log-it (blog)
 {{ range . }}
-- [{{ .Title }}]({{ .Permalink }}) ({{ .Date.Format "2 Jan 2006" }}){{ with .Description }}: {{ . }}{{ end }}
+- [{{ .Title | htmlUnescape }}]({{ .Permalink }}) ({{ .Date.Format "2 Jan 2006" }}){{ with .Description }}: {{ . | htmlUnescape }}{{ end }}
 {{- end }}
+{{- end }}{{- end }}
 
-{{ end }}## Pages
+## Pages
 - [Home]({{ "/" | absURL }}): bio, news, all publications (with BibTeX), courses, tutorials, workshops and shared tasks
 - [News]({{ "news/" | absURL }})
 {{ with site.GetPage "/log-it" }}- [log-it]({{ .Permalink }}): my blog, on what I learn, my projects and life
 {{ end }}- [Photography]({{ "photography/" | absURL }})
+- [TARS]({{ "tars/" | absURL }})

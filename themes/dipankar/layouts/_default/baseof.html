@@ -51,12 +51,52 @@
         pre.innerHTML = html;
       });
     });
+    function copyBib(box) {
+      var pre = box.querySelector('.pub-cite-pre');
+      if (!pre) return;
+      var text = pre.textContent;
+      var showToast = function () {
+        var t = box.querySelector('.pub-cite-toast');
+        if (t) {
+          t.classList.add('pub-cite-toast--show');
+          setTimeout(function () { t.classList.remove('pub-cite-toast--show'); }, 1500);
+        }
+        window.dispatchEvent(new CustomEvent('tars:cite'));
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(showToast);
+      } else {
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); showToast(); } catch (e) {}
+        ta.remove();
+      }
+    }
+
+    document.querySelectorAll('.pub-cite-box').forEach(function (box) {
+      box.addEventListener('click', function () { copyBib(box); });
+      box.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          copyBib(box);
+        }
+      });
+    });
   });
 
-  // Close any open BibTeX dropdown when clicking outside it
+  // Close any open BibTeX dropdown when clicking outside it or pressing Escape
   document.addEventListener('click', function (e) {
     document.querySelectorAll('.pub-cite[open]').forEach(function (det) {
       if (!det.contains(e.target)) det.removeAttribute('open');
+    });
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    document.querySelectorAll('.pub-cite[open]').forEach(function (det) {
+      var sum = det.querySelector('summary');
+      det.removeAttribute('open');
+      if (sum) sum.focus({ preventScroll: true });
     });
   });
   </script>

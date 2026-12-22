@@ -4,5 +4,5 @@
 mounts:
   - source: content
     target: content
-    excludeFiles:
-      - log-it/**
+    files:
+      - "! log-it/**"

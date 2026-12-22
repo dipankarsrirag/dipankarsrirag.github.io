@@ -224,7 +224,8 @@
   const tent = { x: 0, y: 0 };
   const pv = { crouch: 0, wiggle: 0, lift: 0, stretch: 0, paws: 0, squash: 0 };   // pounce pose
   let trot = 0, pa = 0, headRot = 3, look = { x: 0, y: 0 }, dilate = 0, blink = null, nextBlink = 0, twitch = null, nextTwitch = 0;
-  const hearts = [];
+  let zeeAt = 0, arrivedFromNav = false;
+  const hearts = [], zees = [];
 
   const tentBack = $('.tars-tent-back'), tentFront = $('.tars-tent-front');
   const tentCloth = $('.tars-tent-cloth'), tentFlaps = $('.tars-tent-flaps'), tentEyes = $('.tars-tent-eyes');
@@ -243,9 +244,17 @@
     tent.x = 62 * TS() + 16; tent.y = H - 64;
   }
   function enterTent(now, nap) {
-    inTent = { t0: now, until: now + ENTER + (nap ? rand(6000, 9000) : rand(3500, 6000)) };
+    inTent = { t0: now, until: now + ENTER + (nap ? rand(7000, 11000) : rand(3500, 6000)), nap: !!nap };
     tentShake = now; goal = null; cat.walking = false; lookBackUntil = 0;
     cat.x = tent.x; cat.y = tent.y;
+  }
+  function addZee(now) {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    el.textContent = 'z';
+    el.setAttribute('class', 'tars-zee');
+    el.setAttribute('text-anchor', 'middle');
+    heartsEl.appendChild(el);
+    zees.push({ el, x: tent.x + rand(4, 16) * TS(), y: tent.y - 46 * TS(), t0: now, sway: rand(0, 6) });
   }
   // How she comes out: pouncing if the bird is dangled by the door, relaxed if
   // nothing is moving, a little wary otherwise (looking back at you)
@@ -283,6 +292,7 @@
       sessionStorage.removeItem('tarsArrive');
       if (a && Date.now() - a.t < 8000) {               // sit still a moment: no rush for the toy
         cat.x = a.x; cat.y = a.y; interest = 0; wanderAt = performance.now() + 5000;
+        arrivedFromNav = true;
       }
     } catch (e) {}
     bird.x = bird.px = cat.x + 66 * S; bird.y = bird.py = cat.y - 6 * S;
@@ -312,6 +322,10 @@
     ptr.x = e.clientX; ptr.y = e.clientY; ptr.at = performance.now();
     hand.x = hand.fx = ptr.x; hand.y = hand.fy = ptr.y;
     interest = 1; petUntil = 0;
+    if (inTent && inTent.nap) {                       // rustling the bird wakes her up
+      inTent.nap = false;
+      inTent.until = Math.min(inTent.until, performance.now() + 420);
+    }
     svg.classList.add('is-holding');
   });
   const letGo = () => {
@@ -711,10 +725,38 @@
       h.el.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${sc.toFixed(2)})`);
       h.el.setAttribute('opacity', (t < 0.2 ? t / 0.2 : 1 - (t - 0.2) / 0.8).toFixed(2));
     }
+
+    for (let i = zees.length - 1; i >= 0; i--) {
+      const z = zees[i], t = (now - z.t0) / 2100;
+      if (t >= 1) { z.el.remove(); zees.splice(i, 1); continue; }
+      const x = z.x + Math.sin(t * 4.5 + z.sway) * 8 * TS(), y = z.y - t * 44 * TS();
+      const sc = TS() * (0.65 + 0.45 * t);
+      z.el.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${sc.toFixed(2)})`);
+      z.el.setAttribute('opacity', ((t < 0.22 ? t / 0.22 : 1 - (t - 0.22) / 0.78) * 0.78).toFixed(2));
+    }
   }
 
   place(); placeTent();
   if (reduce) { draw(performance.now()); return; }
+
+  // Sydney late-night awareness: between 10 pm and 6 am Sydney time she starts
+  // curled up napping in her purple lace tent until someone wakes her
+  let sydHour = 14;
+  try {
+    sydHour = parseInt(new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Sydney', hour: 'numeric', hour12: false }).format(new Date()), 10);
+  } catch (e) { sydHour = new Date().getHours(); }
+  if (!arrivedFromNav && (sydHour >= 22 || sydHour < 6)) {
+    const now0 = performance.now();
+    inTent = { t0: now0 - ENTER - 400, until: now0 + rand(15000, 24000), nap: true };
+    cat.x = tent.x; cat.y = tent.y; interest = 0;
+  }
+
+  // Switching to night mode while she is idle invites her into her tent for a nap
+  addEventListener('theme:change', e => {
+    if (e.detail === 'dark' && !bird.held && interest <= 0.1 && !inTent && !exiting && !pounce && !bite) {
+      goal = tentRun(false);
+    }
+  });
 
   let last = performance.now(), acc = 0;
   function frame(now) {
@@ -724,6 +766,9 @@
     for (let i = 1; i <= n; i++) stepBird(1 / 120, i / n);
     acc -= n / 120;
     if (bird.held) { hand.fx = hand.x = ptr.x; hand.fy = hand.y = ptr.y; }
+    if (inTent && inTent.nap && now - inTent.t0 > ENTER + 350 && now - zeeAt > 1300) {
+      addZee(now); zeeAt = now;
+    }
     if (inTent && now - inTent.t0 > ENTER + 300) {
       const lure = bird.held && Math.hypot(bird.x - tent.x, bird.y - (tent.y - 30 * TS())) < 75 * TS();
       if (lure) exitTent(now, 'pounce');

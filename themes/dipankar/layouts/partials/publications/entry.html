@@ -38,9 +38,9 @@
     {{ with .Params.bibtex }}
     <details class="pub-cite">
       <summary class="pub-link" aria-label="BibTeX: {{ $page.Title }}">{{ partial "link-icon.html" "bibtex" }}<span>BibTeX</span></summary>
-      <div class="pub-cite-box" title="Click to copy" onclick="navigator.clipboard.writeText(this.querySelector('pre').textContent).then(()=>{var t=this.querySelector('.pub-cite-toast');t.classList.add('pub-cite-toast--show');setTimeout(()=>t.classList.remove('pub-cite-toast--show'),1500)})">
+      <div class="pub-cite-box" role="button" tabindex="0" title="Click or press Enter to copy" aria-label="Copy BibTeX: {{ $page.Title }}">
         <pre class="pub-cite-pre">{{ . }}</pre>
-        <span class="pub-cite-toast">Copied!</span>
+        <span class="pub-cite-toast" role="status" aria-live="polite">Copied!</span>
       </div>
     </details>
     {{ end }}

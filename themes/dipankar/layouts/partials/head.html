@@ -1,12 +1,42 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="color-scheme" content="light dark">
+<script>
+(function () {
+  try {
+    var saved = localStorage.getItem('theme');
+    var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  } catch (e) {}
+})();
+</script>
 {{- $site := .Site }}
 {{- $p := $site.Params }}
 {{- $title := cond .IsHome (printf "%s · %s, %s" $site.Title $p.role $p.affiliation) (printf "%s · %s" .Title $site.Title) }}
 {{- if eq .Kind "404" }}{{ $title = printf "Under construction · %s" $site.Title }}{{ end }}
-{{- $desc := .Description | default $p.description | markdownify | plainify }}
+{{- $desc := .Description | default $p.description | markdownify | plainify | htmlUnescape }}
 {{- $image := printf "%s%s" $site.BaseURL $p.photo }}
+{{- $imageAlt := $p.author }}
+{{- $imgW := 0 }}{{- $imgH := 0 }}
+{{- $twitterCard := "summary" }}
+{{- if eq .Section "photography" }}
+  {{- with partial "photography/cover.html" . }}
+    {{- $og := .Fill "1200x630 jpg q88 Lanczos Smart" }}
+    {{- $image = $og.Permalink }}
+    {{- $imgW = $og.Width }}{{- $imgH = $og.Height }}
+    {{- $imageAlt = printf "%s · %s" $.Title $site.Title }}
+    {{- $twitterCard = "summary_large_image" }}
+  {{- end }}
+{{- else if and (eq .Section "log-it") .IsPage }}
+  {{- with index (.Resources.ByType "image") 0 }}
+    {{- $og := .Fit "1200x630 jpg q88 Lanczos" }}
+    {{- $image = $og.Permalink }}
+    {{- $imgW = $og.Width }}{{- $imgH = $og.Height }}
+    {{- $imageAlt = $.Title }}
+    {{- $twitterCard = "summary_large_image" }}
+  {{- end }}
+{{- end }}
 <title>{{ $title }}</title>
 <meta name="description" content="{{ $desc }}">
 <meta name="author" content="{{ $p.author }}">
@@ -27,31 +57,37 @@
 <meta property="og:description" content="{{ $desc }}">
 <meta property="og:url" content="{{ .Permalink }}">
 <meta property="og:image" content="{{ $image }}">
-<meta property="og:image:alt" content="{{ $p.author }}">
+{{- if $imgW }}
+<meta property="og:image:width" content="{{ $imgW }}">
+<meta property="og:image:height" content="{{ $imgH }}">
+{{- end }}
+<meta property="og:image:alt" content="{{ $imageAlt }}">
 <meta property="og:locale" content="en_AU">
 {{- if .IsHome }}
 <meta property="profile:first_name" content="Dipankar">
 <meta property="profile:last_name" content="Srirag">
 {{- end }}
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="{{ $twitterCard }}">
 <meta name="twitter:site" content="@dipankarsrirag">
 <meta name="twitter:creator" content="@dipankarsrirag">
 <meta name="twitter:title" content="{{ $title }}">
 <meta name="twitter:description" content="{{ $desc }}">
 <meta name="twitter:image" content="{{ $image }}">
+<meta name="twitter:image:alt" content="{{ $imageAlt }}">
 
 {{/* Structured data (JSON-LD) for search engines and AI assistants */}}
 {{- $sameAs := slice }}
 {{- range $p.socialIcons }}{{ if not (or (hasPrefix .url "mailto") (strings.HasSuffix .url ".pdf")) }}{{ $sameAs = $sameAs | append .url }}{{ end }}{{ end }}
 {{- $email := "" }}
 {{- range $p.socialIcons }}{{ if hasPrefix .url "mailto" }}{{ $email = strings.TrimPrefix "mailto:" .url }}{{ end }}{{ end }}
+{{- $personID := printf "%s#person" $site.BaseURL }}
 {{- $unsw := dict "@type" "CollegeOrUniversity" "name" "UNSW Sydney" "alternateName" "University of New South Wales" "url" "https://www.unsw.edu.au/" }}
 {{- $person := dict
   "@type" "Person"
-  "@id" (printf "%s#person" $site.BaseURL)
+  "@id" $personID
   "name" $p.author
   "url" $site.BaseURL
-  "image" $image
+  "image" (printf "%s%s" $site.BaseURL $p.photo)
   "email" $email
   "jobTitle" $p.role
   "description" $p.description
@@ -61,26 +97,35 @@
   "knowsAbout" $p.knowsAbout
   "sameAs" $sameAs
 }}
-{{- $graph := slice $person (dict "@type" "WebSite" "@id" (printf "%s#website" $site.BaseURL) "url" $site.BaseURL "name" $site.Title "description" $p.description "inLanguage" "en" "publisher" (dict "@id" (printf "%s#person" $site.BaseURL))) }}
+{{- $graph := slice $person (dict "@type" "WebSite" "@id" (printf "%s#website" $site.BaseURL) "url" $site.BaseURL "name" $site.Title "description" $p.description "inLanguage" "en" "publisher" (dict "@id" $personID)) }}
 {{- if .IsHome }}
-  {{- $graph = $graph | append (dict "@type" "ProfilePage" "url" .Permalink "name" $title "mainEntity" (dict "@id" (printf "%s#person" $site.BaseURL))) }}
-{{- end }}
-{{- if eq .Section "publications" }}{{ if .IsNode }}
-  {{- $items := slice }}
-  {{- range $i, $pub := sort .Pages "Date" "desc" }}
-    {{- $authors := slice }}
-    {{- range $pub.Params.authors }}{{ $authors = $authors | append (dict "@type" "Person" "name" (strings.TrimSuffix "*" .)) }}{{ end }}
-    {{- $article := dict "@type" "ScholarlyArticle" "headline" $pub.Title "name" $pub.Title "author" $authors "datePublished" ($pub.Date.Format "2006-01-02") }}
-    {{- with $pub.Params.links.paper }}{{ $article = merge $article (dict "url" .) }}{{ end }}
-    {{- with $pub.Params.venue }}{{ $article = merge $article (dict "isPartOf" (dict "@type" "CreativeWork" "name" .)) }}{{ end }}
-    {{- if $pub.Params.preprint }}{{ $article = merge $article (dict "creativeWorkStatus" "Preprint") }}{{ end }}
-    {{- $items = $items | append (dict "@type" "ListItem" "position" (add $i 1) "item" $article) }}
+  {{- $graph = $graph | append (dict "@type" "ProfilePage" "url" .Permalink "name" $title "mainEntity" (dict "@id" $personID)) }}
+  {{- $allPubs := where $site.RegularPages "Section" "publications" }}
+  {{- if $allPubs }}
+    {{- $items := slice }}
+    {{- range $i, $pub := sort $allPubs "Date" "desc" }}
+      {{- $authors := slice }}
+      {{- range $pub.Params.authors }}
+        {{- $clean := strings.TrimSuffix "*" . }}
+        {{- if eq $clean $p.author }}
+          {{- $authors = $authors | append (dict "@type" "Person" "@id" $personID "name" $clean) }}
+        {{- else }}
+          {{- $authors = $authors | append (dict "@type" "Person" "name" $clean) }}
+        {{- end }}
+      {{- end }}
+      {{- $article := dict "@type" "ScholarlyArticle" "headline" $pub.Title "name" $pub.Title "author" $authors "datePublished" ($pub.Date.Format "2006-01-02") }}
+      {{- with $pub.Params.links.paper }}{{ $article = merge $article (dict "url" .) }}{{ end }}
+      {{- with $pub.Params.links.code }}{{ $article = merge $article (dict "codeRepository" .) }}{{ end }}
+      {{- with $pub.Params.venue }}{{ $article = merge $article (dict "isPartOf" (dict "@type" "PublicationEvent" "name" .)) }}{{ end }}
+      {{- if $pub.Params.preprint }}{{ $article = merge $article (dict "creativeWorkStatus" "Preprint") }}{{ end }}
+      {{- $items = $items | append (dict "@type" "ListItem" "position" (add $i 1) "item" $article) }}
+    {{- end }}
+    {{- $graph = $graph | append (dict "@type" "ItemList" "@id" (printf "%s#research" $site.BaseURL) "name" (printf "Publications by %s" $p.author) "itemListElement" $items) }}
   {{- end }}
-  {{- $graph = $graph | append (dict "@type" "ItemList" "name" (printf "Publications by %s" $p.author) "itemListElement" $items) }}
-{{- end }}{{ end }}
+{{- end }}
 {{- if and (eq .Section "log-it") .IsPage }}
-  {{- $post := dict "@type" "BlogPosting" "headline" .Title "url" .Permalink "datePublished" (.Date.Format "2006-01-02") "dateModified" (.Lastmod.Format "2006-01-02") "author" (dict "@id" (printf "%s#person" $site.BaseURL)) "inLanguage" "en" "wordCount" .WordCount }}
-  {{- with .Description }}{{ $post = merge $post (dict "description" (. | markdownify | plainify)) }}{{ end }}
+  {{- $post := dict "@type" "BlogPosting" "headline" .Title "url" .Permalink "datePublished" (.Date.Format "2006-01-02") "dateModified" (.Lastmod.Format "2006-01-02") "author" (dict "@id" $personID) "inLanguage" "en" "wordCount" .WordCount }}
+  {{- with .Description }}{{ $post = merge $post (dict "description" (. | markdownify | plainify | htmlUnescape)) }}{{ end }}
   {{- with .Params.tags }}{{ $post = merge $post (dict "keywords" (delimit . ", ")) }}{{ end }}
   {{- $graph = $graph | append $post }}
 {{- end }}
