@@ -751,10 +751,13 @@
     cat.x = tent.x; cat.y = tent.y; interest = 0;
   }
 
-  // Switching to night mode while she is idle invites her into her tent for a nap
+  // Switching to night mode while she is idle invites her into her tent for a nap;
+  // switching the lights back on wakes her out of a nap with a lazy stroll and yawn
   addEventListener('theme:change', e => {
     if (e.detail === 'dark' && !bird.held && interest <= 0.1 && !inTent && !exiting && !pounce && !bite) {
       goal = tentRun(false);
+    } else if (e.detail === 'light' && inTent && inTent.nap) {
+      exitTent(performance.now(), 'relaxed');
     }
   });
 

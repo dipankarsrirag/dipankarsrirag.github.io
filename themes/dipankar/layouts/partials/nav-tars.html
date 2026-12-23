@@ -76,7 +76,7 @@
   const W0 = W;
   const st = { cx: W0 * 0.3, mx: W0 * 0.3 + 50, mdir: 1, face: 1, step: 0, leapAt: 2, leaping: false };
   box.classList.add('is-running');
-  let last = performance.now(), t = 0, mode = 'chase';
+  let last = performance.now(), t = 0, mode = 'chase', swat = null;
 
   // Draw her pose: trot bounce, a lean that follows her facing, paws taking turns, tail swish
   function pose(dt, speedFactor, lean) {
@@ -112,9 +112,74 @@
     wings.setAttribute('transform', `scale(1 ${(0.35 + 0.65 * Math.abs(Math.sin(t * 26))).toFixed(2)})`);
   }
 
+  function stepSwat(dt) {
+    const s = swat;
+    s.el += dt;
+    let my = H - 26 - 6 * Math.sin(t * 4);
+    if (s.phase === 'run') {
+      const u = Math.min(1, s.el / s.runDur);
+      const e = 1 - Math.pow(1 - u, 2);
+      st.cx = lerp(s.x0, s.stopX, e);
+      st.face = lerp(st.face, s.dir, Math.min(1, dt * 22));
+      if (Math.abs(st.face) < 0.15) st.face = 0.15 * s.dir;
+      const hop = pose(dt, 2.7, 15);
+      // Startle the moth out of her path as she zooms past
+      if (Math.abs(st.mx - st.cx) < 42) my -= 12;
+      cat.style.transform = `translate(${(st.cx - 15).toFixed(1)}px, ${(-hop).toFixed(1)}px)`;
+      if (u >= 1) { s.phase = 'leap'; s.el = 0; }
+    } else {
+      const u = Math.min(1, s.el / 0.30);
+      const hop = 16 * Math.sin(Math.PI * u);
+      st.face = lerp(st.face, s.dir, 0.35);
+      const sw = Math.sin(Math.PI * Math.min(1, u * 1.3));
+      body.setAttribute('transform', `rotate(${(-7 * sw * s.dir).toFixed(1)} 16 33)`);
+      head.setAttribute('transform', `rotate(${(-12 * sw).toFixed(1)} 16 18)`);
+      tail.setAttribute('transform', `translate(16 0) scale(${st.face.toFixed(3)} 1) translate(-16 0) rotate(${(18 * sw).toFixed(1)} 10 29)`);
+      if (s.dir >= 0) {
+        pawR.setAttribute('transform', `translate(0 ${(-3 * sw).toFixed(2)}) rotate(${(-128 * sw).toFixed(1)} 18.2 28)`);
+        pawL.setAttribute('transform', `translate(0 ${(-1.5 * sw).toFixed(2)})`);
+      } else {
+        pawL.setAttribute('transform', `translate(0 ${(-3 * sw).toFixed(2)}) rotate(${(128 * sw).toFixed(1)} 13.8 28)`);
+        pawR.setAttribute('transform', `translate(0 ${(-1.5 * sw).toFixed(2)})`);
+      }
+      cat.style.transform = `translate(${(st.cx - 15).toFixed(1)}px, ${(-hop).toFixed(1)}px)`;
+      if (!s.hit && u >= 0.40) { s.hit = true; if (s.onHit) s.onHit(); }
+      if (u >= 1) {
+        pawL.setAttribute('transform', '');
+        pawR.setAttribute('transform', '');
+        box.classList.remove('is-bapping');
+        mode = 'chase';
+        swat = null;
+      }
+    }
+    moth.style.transform = `translate(${(st.mx - 9).toFixed(1)}px, ${(my - 7).toFixed(1)}px) rotate(${(st.mdir * 90 + 12 * Math.sin(t * 4)).toFixed(1)}deg)`;
+    wings.setAttribute('transform', `scale(1 ${(0.35 + 0.65 * Math.abs(Math.sin(t * 26))).toFixed(2)})`);
+  }
+
+  // Called by the theme toggle: little TARS drops everything, zooms over, and baps the sun/moon
+  window.__navTarsSwat = (clientX, clientY, onHit) => {
+    if (mode === 'leap') return false;
+    const br = box.getBoundingClientRect();
+    if (clientY - br.top > 44 || br.width < 180) return false;   // wrapped mobile row: use top-edge paw instead
+    const tx = clientX - br.left;
+    const dir = Math.abs(tx - st.cx) < 6 ? (st.face >= 0 ? 1 : -1) : (tx >= st.cx ? 1 : -1);
+    const stopX = Math.max(16, Math.min(W - 16, tx - dir * 6));
+    const dist = Math.abs(stopX - st.cx);
+    box.classList.add('is-bapping');
+    swat = {
+      x0: st.cx, stopX, dir, el: 0,
+      runDur: Math.max(0.05, Math.min(0.23, dist / 1250)),
+      phase: dist < 10 ? 'leap' : 'run',
+      hit: false, onHit
+    };
+    mode = 'swat';
+    return true;
+  };
+
   function frame(now) {
     const dt = Math.min((now - last) / 1000, 0.05); last = now; t += dt;
     if (mode === 'chase') chase(dt);
+    else if (mode === 'swat' && swat) stepSwat(dt);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

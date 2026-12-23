@@ -16,10 +16,14 @@
   </div>
   {{- partial "nav-tars.html" . }}
 </nav>
+<div class="theme-fx" aria-hidden="true"></div>
 <script>
-/* Wave hello once per visit; storage can be unavailable, so it simply skips then */
+/* Quirky theme switch (TARS baps the sun/moon into a cartoon spotlight wink or morning sunburst) + greeting wave */
 (function () {
   var btn = document.querySelector('.theme-toggle');
+  var fx = document.querySelector('.theme-fx');
+  var themeTimer = null, busy = false;
+
   function syncBtn() {
     if (!btn) return;
     var dark = document.documentElement.dataset.theme === 'dark';
@@ -27,26 +31,182 @@
     btn.setAttribute('aria-label', lbl);
     btn.setAttribute('title', lbl);
   }
+
+  // Comic impact burst: twinkling stars when batting the lights out, warm sunbeams when batting dawn in
+  function spawnBurst(x, y, toDark, delayMs) {
+    if (!fx) return;
+    setTimeout(function () {
+      var ns = 'http://www.w3.org/2000/svg';
+      var svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('viewBox', '-48 -48 96 96');
+      svg.setAttribute('class', 'theme-burst');
+      svg.style.left = (x - 48) + 'px';
+      svg.style.top = (y - 48) + 'px';
+      var count = toDark ? 5 : 7;
+      for (var i = 0; i < count; i++) {
+        var ang = (i / count) * Math.PI * 2 - 0.4 + (i % 2) * 0.18;
+        var r1 = 13, r2 = toDark ? (26 + (i % 2) * 9) : (28 + (i % 2) * 8);
+        var tx = Math.cos(ang) * r2, ty = Math.sin(ang) * r2;
+        if (toDark && i % 2 === 0) {
+          var star = document.createElementNS(ns, 'path');
+          star.setAttribute('d', 'M0 -5.5 C0.8 -1.4 1.4 -0.8 5.5 0 C1.4 0.8 0.8 1.4 0 5.5 C-0.8 1.4 -1.4 0.8 -5.5 0 C-1.4 -0.8 -0.8 -1.4 0 -5.5 Z');
+          star.setAttribute('fill', i === 0 ? '#f3c95b' : '#e08b56');
+          star.setAttribute('class', 'tb-star');
+          star.style.setProperty('--tx', tx.toFixed(1) + 'px');
+          star.style.setProperty('--ty', ty.toFixed(1) + 'px');
+          svg.appendChild(star);
+        } else {
+          var ray = document.createElementNS(ns, 'line');
+          ray.setAttribute('x1', (Math.cos(ang) * r1).toFixed(1));
+          ray.setAttribute('y1', (Math.sin(ang) * r1).toFixed(1));
+          ray.setAttribute('x2', (Math.cos(ang) * (r1 + 7)).toFixed(1));
+          ray.setAttribute('y2', (Math.sin(ang) * (r1 + 7)).toFixed(1));
+          ray.setAttribute('stroke', toDark ? '#f3c95b' : (i % 2 ? '#135f72' : '#d98a3d'));
+          ray.setAttribute('stroke-width', '2.1');
+          ray.setAttribute('stroke-linecap', 'round');
+          ray.setAttribute('class', 'tb-ray');
+          ray.style.setProperty('--tx', (Math.cos(ang) * 11).toFixed(1) + 'px');
+          ray.style.setProperty('--ty', (Math.sin(ang) * 11).toFixed(1) + 'px');
+          svg.appendChild(ray);
+        }
+      }
+      fx.appendChild(svg);
+      setTimeout(function () { svg.remove(); }, 760);
+    }, delayMs || 0);
+  }
+
+  // Fallback paw for /tars/ (or wrapped phone nav) where little nav-TARS isn't on the bar:
+  // a fluffy calico paw with pink toe-beans darts down from the top edge and baps the switch
+  function dropCalicoPaw(x, y, onHit) {
+    if (!fx) { onHit(); return; }
+    var ns = 'http://www.w3.org/2000/svg';
+    var paw = document.createElementNS(ns, 'svg');
+    paw.setAttribute('viewBox', '0 0 36 64');
+    paw.setAttribute('class', 'theme-calico-paw');
+    paw.style.left = (x - 18) + 'px';
+    paw.style.top = (y - 54) + 'px';
+    paw.innerHTML =
+      '<rect x="7" y="-12" width="22" height="62" rx="11" fill="#fffdfa" stroke="#3d342c" stroke-width="1.8"/>' +
+      '<path d="M8 8 Q18 14 16 26 L8 24 Z" fill="#d98a3d"/>' +
+      '<ellipse cx="25" cy="14" rx="4" ry="8" fill="#2b2622"/>' +
+      '<ellipse cx="18" cy="40" rx="5.2" ry="3.8" fill="#eb9aa6"/>' +
+      '<circle cx="12.2" cy="33.8" r="2.1" fill="#eb9aa6"/>' +
+      '<circle cx="18" cy="32" r="2.2" fill="#eb9aa6"/>' +
+      '<circle cx="23.8" cy="33.8" r="2.1" fill="#eb9aa6"/>';
+    fx.appendChild(paw);
+    var reach = paw.animate([
+      { transform: 'translateY(-56px) rotate(8deg)' },
+      { transform: 'translateY(4px) rotate(-6deg)', offset: 0.42 },
+      { transform: 'translateY(-64px) rotate(10deg)' }
+    ], { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+    setTimeout(onHit, 130);
+    reach.onfinish = function () { paw.remove(); };
+  }
+
+  function applyTheme(next, persist, origin) {
+    var root = document.documentElement;
+    var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var toDark = next === 'dark';
+
+    function commit() {
+      root.dataset.theme = next;
+      if (persist) {
+        try { localStorage.setItem('theme', next); } catch (e) {}
+      }
+      syncBtn();
+      window.dispatchEvent(new CustomEvent('theme:change', { detail: next }));
+    }
+
+    if (reduced || !origin) {
+      if (!reduced) {
+        root.classList.add('theme-transitioning');
+        clearTimeout(themeTimer);
+        themeTimer = setTimeout(function () { root.classList.remove('theme-transitioning'); }, 520);
+      }
+      commit();
+      busy = false;
+      return;
+    }
+
+    if (btn) {
+      btn.classList.remove('is-anticipation', 'is-bapped');
+      void btn.offsetWidth;
+      btn.classList.add('is-bapped');
+      setTimeout(function () { btn.classList.remove('is-bapped'); }, 520);
+    }
+
+    var bx = origin.x, by = origin.y;
+    spawnBurst(bx, by, toDark, 0);
+
+    if (!document.startViewTransition) {
+      root.classList.add('theme-transitioning');
+      clearTimeout(themeTimer);
+      themeTimer = setTimeout(function () { root.classList.remove('theme-transitioning'); }, 520);
+      commit();
+      busy = false;
+      return;
+    }
+
+    root.classList.add('theme-vt');
+    root.dataset.vtDir = toDark ? 'to-dark' : 'to-light';
+    var maxR = Math.hypot(Math.max(bx, innerWidth - bx), Math.max(by, innerHeight - by)) + 12;
+
+    var vt = document.startViewTransition(function () { commit(); });
+    vt.ready.then(function () {
+      if (toDark) {
+        // Cartoon "lights-out" spotlight: sweeps down onto TARS & the moon, bounces/pauses for a beat, then winks shut!
+        root.animate([
+          { clipPath: 'circle(' + maxR + 'px at ' + bx + 'px ' + by + 'px)', easing: 'cubic-bezier(0.5, 0, 0.15, 1)' },
+          { clipPath: 'circle(30px at ' + bx + 'px ' + by + 'px)', offset: 0.54, easing: 'cubic-bezier(0.34, 1.65, 0.64, 1)' },
+          { clipPath: 'circle(40px at ' + bx + 'px ' + by + 'px)', offset: 0.72, easing: 'ease-in-out' },
+          { clipPath: 'circle(37px at ' + bx + 'px ' + by + 'px)', offset: 0.81, easing: 'cubic-bezier(0.55, 0, 1, 0.45)' },
+          { clipPath: 'circle(0px at ' + bx + 'px ' + by + 'px)' }
+        ], { duration: 720, fill: 'forwards', pseudoElement: '::view-transition-old(root)' });
+        spawnBurst(bx, by, true, 540);   // tiny star wink as the spotlight snaps shut
+      } else {
+        // Morning sunburst: pops a bright halo around her paw, recoils playfully, then floods the room with daylight
+        root.animate([
+          { clipPath: 'circle(0px at ' + bx + 'px ' + by + 'px)', easing: 'cubic-bezier(0.34, 1.65, 0.64, 1)' },
+          { clipPath: 'circle(44px at ' + bx + 'px ' + by + 'px)', offset: 0.30, easing: 'ease-in-out' },
+          { clipPath: 'circle(35px at ' + bx + 'px ' + by + 'px)', offset: 0.42, easing: 'cubic-bezier(0.18, 0.9, 0.25, 1)' },
+          { clipPath: 'circle(' + maxR + 'px at ' + bx + 'px ' + by + 'px)' }
+        ], { duration: 640, fill: 'forwards', pseudoElement: '::view-transition-new(root)' });
+      }
+    }).catch(function () {});
+
+    vt.finished.finally(function () {
+      root.classList.remove('theme-vt');
+      delete root.dataset.vtDir;
+      busy = false;
+    });
+  }
+
   syncBtn();
   if (btn) {
     btn.addEventListener('click', function () {
+      if (busy) return;
       var next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-      document.documentElement.dataset.theme = next;
-      try { localStorage.setItem('theme', next); } catch (e) {}
-      syncBtn();
-      window.dispatchEvent(new CustomEvent('theme:change', { detail: next }));
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        applyTheme(next, true, null);
+        return;
+      }
+      busy = true;
+      var r = btn.getBoundingClientRect();
+      var origin = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      btn.classList.add('is-anticipation');
+      var trigger = function () {
+        var r2 = btn.getBoundingClientRect();
+        applyTheme(next, true, { x: r2.left + r2.width / 2, y: r2.top + r2.height / 2 });
+      };
+      if (window.__navTarsSwat && window.__navTarsSwat(origin.x, origin.y, trigger)) return;
+      dropCalicoPaw(origin.x, origin.y, trigger);
     });
   }
   try {
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
       var saved = null;
       try { saved = localStorage.getItem('theme'); } catch (err) {}
-      if (!saved) {
-        var next = e.matches ? 'dark' : 'light';
-        document.documentElement.dataset.theme = next;
-        syncBtn();
-        window.dispatchEvent(new CustomEvent('theme:change', { detail: next }));
-      }
+      if (!saved) applyTheme(e.matches ? 'dark' : 'light', false, null);
     });
   } catch (e) {}
 
