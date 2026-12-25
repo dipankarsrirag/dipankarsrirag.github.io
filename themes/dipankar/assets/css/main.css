@@ -50,6 +50,7 @@
 @property --pmap-7       { syntax: "<color>"; inherits: true; initial-value: #a24d5a; }
 
 :root {
+  color-scheme: light;
   /* TARS's colours: her warm white coat, her black, her orange (deepened
      to a burnt orange for strong link contrast), a deep turquoise
      from her toy bird for hovers, and her toe-bean pink for text selection */
@@ -81,6 +82,7 @@
 /* "TARS at night": her dark tortoiseshell patches, soft cream coat, warm ginger
    streak, turquoise bird lit up in the dark, and deep toe-bean rose selection */
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --bg:           #171412;
   --text:         #efe9e1;
   --text-muted:   #a99e93;

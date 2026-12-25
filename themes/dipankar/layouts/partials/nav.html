@@ -202,13 +202,6 @@
       dropCalicoPaw(origin.x, origin.y, trigger);
     });
   }
-  try {
-    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
-      var saved = null;
-      try { saved = localStorage.getItem('theme'); } catch (err) {}
-      if (!saved) applyTheme(e.matches ? 'dark' : 'light', false, null);
-    });
-  } catch (e) {}
 
   try {
     if (sessionStorage.getItem('waved')) return;
